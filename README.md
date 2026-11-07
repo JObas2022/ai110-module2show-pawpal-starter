@@ -44,14 +44,24 @@ pip install -r requirements.txt
 
 ## 🖥️ Sample Output
 
-Paste a sample of your app's CLI or Streamlit output here so a reader can see what a generated plan looks like:
+=============================================
+🐾 Alex's Pet Daily Schedule
+=============================================
 
-```
-# e.g.:
-# Daily plan for Biscuit (Golden Retriever):
-#   08:00 — Morning walk (30 min) [priority: high]
-#   09:00 — Feeding (10 min) [priority: high]
-#   ...
+Pet: Milo (Dog)
+  [ ] 08:00 - Morning Walk (Daily)
+  [ ] 12:00 - Heartworm Pill (Monthly)
+
+Pet: Luna (Cat)
+  [ ] 08:00 - Feed Wet Food (Daily)
+
+--- Sorted Agenda ---
+  08:00 -> Morning Walk
+  08:00 -> Feed Wet Food
+  12:00 -> Heartworm Pill
+
+--- Conflict Warnings ---
+  ⚠️  Conflict detected at 08:00: 'Feed Wet Food' conflicts with 'Morning Walk'.
 ```
 
 ## 🧪 Testing PawPal+
@@ -74,21 +84,60 @@ Sample test output:
 
 > Fill in once you've implemented scheduling logic.
 
-| Feature | Method(s) | Notes |
-|---------|-----------|-------|
-| Task sorting | | e.g., by priority, duration |
-| Filtering | | e.g., skip tasks if time runs out |
-| Conflict handling | | e.g., overlapping time slots |
-| Recurring tasks | | e.g., daily vs. weekly |
+- **Sorting Logic (`Scheduler.sort_by_time()`):** Organizes all pet care activities chronologically using 24-hour time (`HH:MM`).
+- **Conflict Detection (`Scheduler.detect_conflicts()`):** Warns the owner when multiple routines share the identical scheduled minute.
+- **Filtering Logic (`Scheduler.filter_by_status()`):** Filters tasks by completion status.
+- **Recurring Tasks (`Scheduler.complete_and_recur()`):** Automatically schedules a fresh task instance when a daily routine is finished.
 
 ## 📸 Demo Walkthrough
 
-Describe your app in numbered steps so a reader can follow along without watching a video:
+1. **Add Pets:** Open the Streamlit sidebar and register pets (e.g., Milo the Dog, Luna the Cat).
+2. **Schedule Tasks:** Select a pet from the dropdown, input a description (e.g., "Morning Walk"), set the time (e.g., "08:00"), and choose a recurrence frequency.
+3. **View Sorted Agenda & Conflict Alerts:** Review the consolidated schedule in chronological order. If two tasks share the same time, a warning banner appears at the top.
+4. **Complete Tasks:** Check off a task box to mark it complete.
 
-1. <!-- Describe this step -->
-2. <!-- Describe this step -->
-3. <!-- Describe this step -->
-4. <!-- Describe this step -->
-5. <!-- Add more steps as needed -->
+### Sample CLI Demo Output
+```text
+=============================================
+🐾 Alex's Pet Daily Schedule
+=============================================
+
+Pet: Milo (Dog)
+  [ ] 08:00 - Morning Walk (Daily)
+  [ ] 12:00 - Heartworm Pill (Monthly)
+
+Pet: Luna (Cat)
+  [ ] 08:00 - Feed Wet Food (Daily)
+
+--- Sorted Agenda ---
+  08:00 -> Morning Walk
+  08:00 -> Feed Wet Food
+  12:00 -> Heartworm Pill
+
+--- Conflict Warnings ---
+  ⚠️  Conflict detected at 08:00: 'Feed Wet Food' conflicts with 'Morning Walk'.
+```
+
+## Testing PawPal+
+Run the automated test suite using pytest:
+```bash
+python -m pytest
+```
+
+### Test Results
+```text
+========================================== test session starts ==========================================
+platform win32 -- Python 3.13.7, pytest-9.1.1, pluggy-1.7.0
+rootdir: C:\Users\Jerry\ai110-module2show-pawpal-starter
+plugins: anyio-4.15.1
+collected 5 items
+
+test\test_pawpal.py .....                                                                          [100%]
+
+=========================================== 5 passed in 0.04s ===========================================
+
+```
+**Confidence Level:** 5/5 stars. All core scheduling, time ordering, conflict flags, and state mutations pass automated verification.
+
 
 **Screenshot or video** *(optional)*: <!-- Insert a screenshot or link to a demo video here -->

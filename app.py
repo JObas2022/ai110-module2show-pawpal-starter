@@ -1,88 +1,101 @@
 import streamlit as st
+from pawpal_system import Owner, Pet, Task, Scheduler
 
-st.set_page_config(page_title="PawPal+", page_icon="🐾", layout="centered")
+st.set_page_config(page_title="PawPal+", page_icon="🐾", layout="wide")
 
-st.title("🐾 PawPal+")
+# Step 2: Manage Application Memory via st.session_state
+if "owner" not in st.session_state:
+    st.session_state.owner = Owner(name="Alex")
 
-st.markdown(
-    """
-Welcome to the PawPal+ starter app.
+if "schedule_generated" not in st.session_state:
+    st.session_state.schedule_generated = False
 
-This file is intentionally thin. It gives you a working Streamlit app so you can start quickly,
-but **it does not implement the project logic**. Your job is to design the system and build it.
+owner: Owner = st.session_state.owner
 
-Use this app as your interactive demo once your backend classes/functions exist.
-"""
-)
+st.title("🐾 PawPal+ Pet Care Management")
 
-with st.expander("Scenario", expanded=True):
-    st.markdown(
-        """
-**PawPal+** is a pet care planning assistant. It helps a pet owner plan care tasks
-for their pet(s) based on constraints like time, priority, and preferences.
+# Sidebar: Form to Add a Pet
+st.sidebar.header("Add a New Pet")
+with st.sidebar.form("add_pet_form"):
+    pet_name = st.text_input("Pet Name")
+    pet_species = st.selectbox("Species", ["Dog", "Cat", "Bird", "Reptile", "Other"])
+    submit_pet = st.form_submit_button("Add Pet")
 
-You will design and implement the scheduling logic and connect it to this Streamlit UI.
-"""
-    )
+    if submit_pet:
+        if pet_name.strip():
+            new_pet = Pet(name=pet_name.strip(), species=pet_species)
+            owner.add_pet(new_pet)
+            st.sidebar.success(f"Added {pet_name} ({pet_species})!")
+        else:
+            st.sidebar.error("Please enter a pet name.")
 
-with st.expander("What you need to build", expanded=True):
-    st.markdown(
-        """
-At minimum, your system should:
-- Represent pet care tasks (what needs to happen, how long it takes, priority)
-- Represent the pet and the owner (basic info and preferences)
-- Build a plan/schedule for a day that chooses and orders tasks based on constraints
-- Explain the plan (why each task was chosen and when it happens)
-"""
-    )
+# Main Screen: Schedule Tasks & View Agenda
+col1, col2 = st.columns([1, 2])
 
-st.divider()
-
-st.subheader("Quick Demo Inputs (UI only)")
-owner_name = st.text_input("Owner name", value="Jordan")
-pet_name = st.text_input("Pet name", value="Mochi")
-species = st.selectbox("Species", ["dog", "cat", "other"])
-
-st.markdown("### Tasks")
-st.caption("Add a few tasks. In your final version, these should feed into your scheduler.")
-
-if "tasks" not in st.session_state:
-    st.session_state.tasks = []
-
-col1, col2, col3 = st.columns(3)
 with col1:
-    task_title = st.text_input("Task title", value="Morning walk")
+    st.subheader("Schedule a Task")
+    pet_names = [p.name for p in owner.pets]
+
+    if pet_names:
+        with st.form("add_task_form"):
+            selected_pet_name = st.selectbox("Select Pet", pet_names)
+            task_desc = st.text_input("Task Description", placeholder="e.g., Morning Walk")
+            task_time = st.text_input("Time (HH:MM format)", value="08:00")
+            task_freq = st.selectbox("Frequency", ["Once", "Daily", "Weekly"])
+            submit_task = st.form_submit_button("Add Task")
+
+            if submit_task:
+                if task_desc.strip():
+                    selected_pet = next(p for p in owner.pets if p.name == selected_pet_name)
+                    selected_pet.add_task(Task(description=task_desc.strip(), time=task_time, frequency=task_freq))
+                    st.success(f"Task added for {selected_pet_name}!")
+                else:
+                    st.error("Please enter a task description.")
+    else:
+        st.info("👈 Add a pet using the sidebar to begin scheduling tasks.")
+
 with col2:
-    duration = st.number_input("Duration (minutes)", min_value=1, max_value=240, value=20)
-with col3:
-    priority = st.selectbox("Priority", ["low", "medium", "high"], index=2)
+    st.subheader("Build Schedule")
+    st.caption("Click below to trigger the scheduling logic, detect conflicts, and sort tasks.")
 
-if st.button("Add task"):
-    st.session_state.tasks.append(
-        {"title": task_title, "duration_minutes": int(duration), "priority": priority}
-    )
+    if st.button("Generate schedule"):
+        st.session_state.schedule_generated = True
 
-if st.session_state.tasks:
-    st.write("Current tasks:")
-    st.table(st.session_state.tasks)
-else:
-    st.info("No tasks yet. Add one above.")
+    if st.session_state.schedule_generated:
+        all_tasks = owner.get_all_tasks()
 
-st.divider()
+        if all_tasks:
+            # Check and display scheduling conflicts
+            conflicts = Scheduler.detect_conflicts(all_tasks)
+            if conflicts:
+                for warning in conflicts:
+                    st.warning(f"⚠️ {warning}")
+            else:
+                st.success("✅ No scheduling conflicts detected!")
 
-st.subheader("Build Schedule")
-st.caption("This button should call your scheduling logic once you implement it.")
+            # Display sorted agenda
+            sorted_tasks = Scheduler.sort_by_time(all_tasks)
+            st.write("### Today's Sorted Schedule")
+            
+            # Formatted summary table
+            table_data = [
+                {
+                    "Time": t.time,
+                    "Description": t.description,
+                    "Frequency": t.frequency,
+                    "Status": "Completed" if t.completed else "Pending"
+                }
+                for t in sorted_tasks
+            ]
+            st.table(table_data)
 
-if st.button("Generate schedule"):
-    st.warning(
-        "Not implemented yet. Next step: create your scheduling logic (classes/functions) and call it here."
-    )
-    st.markdown(
-        """
-Suggested approach:
-1. Design your UML (draft).
-2. Create class stubs (no logic).
-3. Implement scheduling behavior.
-4. Connect your scheduler here and display results.
-"""
-    )
+            st.write("### Interactive Checklist")
+            for idx, task in enumerate(sorted_tasks):
+                col_box, col_info = st.columns([0.1, 0.9])
+                is_done = col_box.checkbox("", value=task.completed, key=f"task_{idx}_{task.description}")
+                if is_done and not task.completed:
+                    task.mark_complete()
+                    st.rerun()
+                col_info.write(f"**{task.time}** — {task.description} *({task.frequency})*")
+        else:
+            st.info("No tasks to schedule yet! Add pets and schedule tasks first.")
