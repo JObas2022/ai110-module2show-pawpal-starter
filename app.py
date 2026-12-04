@@ -1,18 +1,22 @@
 import streamlit as st
 from pawpal_system import Owner, Pet, Task, Scheduler
+from ai_advisor import analyze_schedule_with_ai
 
 st.set_page_config(page_title="PawPal+", page_icon="🐾", layout="wide")
 
-# Step 2: Manage Application Memory via st.session_state
+# Session State Initialization
 if "owner" not in st.session_state:
     st.session_state.owner = Owner(name="Alex")
 
 if "schedule_generated" not in st.session_state:
     st.session_state.schedule_generated = False
 
+if "ai_result" not in st.session_state:
+    st.session_state.ai_result = None
+
 owner: Owner = st.session_state.owner
 
-st.title("🐾 PawPal+ Pet Care Management")
+st.title("🐾 PawPal+ Applied AI Pet Care System")
 
 # Sidebar: Form to Add a Pet
 st.sidebar.header("Add a New Pet")
@@ -29,7 +33,7 @@ with st.sidebar.form("add_pet_form"):
         else:
             st.sidebar.error("Please enter a pet name.")
 
-# Main Screen: Schedule Tasks & View Agenda
+# Main Screen Layout
 col1, col2 = st.columns([1, 2])
 
 with col1:
@@ -65,7 +69,6 @@ with col2:
         all_tasks = owner.get_all_tasks()
 
         if all_tasks:
-            # Check and display scheduling conflicts
             conflicts = Scheduler.detect_conflicts(all_tasks)
             if conflicts:
                 for warning in conflicts:
@@ -73,11 +76,9 @@ with col2:
             else:
                 st.success("✅ No scheduling conflicts detected!")
 
-            # Display sorted agenda
             sorted_tasks = Scheduler.sort_by_time(all_tasks)
             st.write("### Today's Sorted Schedule")
-            
-            # Formatted summary table
+
             table_data = [
                 {
                     "Time": t.time,
@@ -99,3 +100,51 @@ with col2:
                 col_info.write(f"**{task.time}** — {task.description} *({task.frequency})*")
         else:
             st.info("No tasks to schedule yet! Add pets and schedule tasks first.")
+
+    st.divider()
+
+    # Applied AI Section: RAG Care & Schedule Advisor
+    st.subheader("🤖 AI Care & Schedule Advisor (RAG + Guardrails)")
+    user_note = st.text_input(
+        "Optional Care Note or Question for AI:",
+        placeholder="e.g., Check if Milo needs more exercise or if lilies are safe"
+    )
+
+    if st.button("Analyze Schedule with AI"):
+        st.session_state.ai_result = analyze_schedule_with_ai(owner, user_note=user_note)
+
+    if st.session_state.ai_result:
+        res = st.session_state.ai_result
+        if res.get("blocked"):
+            st.error(f"🛡️ {res['error']}")
+        else:
+            st.info(f"**AI Summary:** {res['summary']}")
+
+            if res.get("risks"):
+                st.write("#### Identified Care & Schedule Risks")
+                for risk in res["risks"]:
+                    st.warning(f"⚠️ {risk}")
+
+            if res.get("recommended_tasks"):
+                st.write("#### Recommended Tasks (Grounded in Veterinary Guidelines)")
+                for r_idx, rec in enumerate(res["recommended_tasks"]):
+                    c1, c2 = st.columns([0.75, 0.25])
+                    c1.write(f"**{rec['pet_name']}**: {rec['description']} at `{rec['time']}` ({rec['frequency']})")
+                    if c2.button("Add to Schedule", key=f"rec_btn_{r_idx}"):
+                        target_pet = next((p for p in owner.pets if p.name == rec["pet_name"]), None)
+                        if target_pet:
+                            target_pet.add_task(
+                                Task(
+                                    description=rec["description"],
+                                    time=rec["time"],
+                                    frequency=rec["frequency"]
+                                )
+                            )
+                            st.session_state.schedule_generated = True
+                            st.rerun()
+
+            with st.expander("View Retrieved RAG Guidelines"):
+                for doc in res.get("retrieved_guidelines", []):
+                    st.markdown(doc)
+
+            st.caption(res.get("disclaimer", ""))

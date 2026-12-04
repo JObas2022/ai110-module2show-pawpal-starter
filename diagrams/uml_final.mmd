@@ -1,0 +1,14 @@
+flowchart TD
+    UI[Streamlit UI: app.py] -->|Pets, Tasks & User Note| InGuard[Input Guardrail: validate_input]
+    InGuard -->|Blocked: Empty / Injection / Bad Time| ErrorOut[UI Error Alert]
+    InGuard -->|Valid Input| RAG[RAG Retriever: retrieve_guidelines]
+    InGuard -->|Valid Input| Sched[PawPal+ Scheduler: sort_by_time & detect_conflicts]
+    
+    KB[(knowledge_base/pet_care_guidelines.md)] --> RAG
+    
+    RAG -->|Species & Multi-Pet Rules| Engine[AI Care Advisor: LLM / Grounded Fallback]
+    Sched -->|Sorted Agenda & Time Conflicts| Engine
+    
+    Engine -->|Raw JSON Recommendations| OutGuard[Output Guardrail: apply_output_guardrails]
+    OutGuard -->|Validated JSON + Vet Disclaimer| ResultUI[UI Display: Risks, Guidelines & 1-Click Task Add]
+    ResultUI -->|Add Recommended Task| System[(pawpal_system.py: Owner / Pet / Task)]
